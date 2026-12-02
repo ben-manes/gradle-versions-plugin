@@ -227,12 +227,29 @@ class PlainTextReporter
       printStream: OutputStream,
       result: Result,
     ) {
-      if (!result.gradle.enabled) {
+      val wrapper = result.gradle.wrapper
+      if (!result.gradle.enabled && !wrapper.enabled) {
         return
       }
 
       printStream.println()
       printStream.println("Gradle $gradleReleaseChannel updates:")
+      if (result.gradle.enabled) {
+        writeGradleBreadcrumb(printStream, result)
+      }
+      // A failure is printed in place of the wrapper's line, below the Gradle line it follows.
+      if (wrapper.isFailure) {
+        printStream.println("[ERROR] [wrapper] " + wrapper.reason)
+      }
+      wrapperBreadcrumb(wrapper)?.let {
+        printStream.println(" - Wrapper: $it")
+      }
+    }
+
+    private fun writeGradleBreadcrumb(
+      printStream: OutputStream,
+      result: Result,
+    ) {
       // Log Gradle update checking failures.
       if (result.gradle.current.isFailure) {
         printStream

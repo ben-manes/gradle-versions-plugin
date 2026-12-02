@@ -331,6 +331,19 @@ final class OutputFormatterSpec extends Specification {
                 "reason": "update check disabled",
                 "isUpdateAvailable": false,
                 "isFailure": false
+            },
+            "wrapper": {
+                "enabled": false,
+                "checksum": "",
+                "current": null,
+                "patch": null,
+                "minor": null,
+                "latest": null,
+                "releaseCandidate": null,
+                "nightly": null,
+                "isUpdateAvailable": false,
+                "isFailure": false,
+                "reason": "no wrapper JAR at gradle/wrapper/gradle-wrapper.jar"
             }
         },
         "exceeded": {
@@ -505,6 +518,13 @@ final class OutputFormatterSpec extends Specification {
           <isFailure>false</isFailure>
           <reason>update check disabled</reason>
         </nightly>
+        <wrapper>
+          <enabled>false</enabled>
+          <checksum></checksum>
+          <isUpdateAvailable>false</isUpdateAvailable>
+          <isFailure>false</isFailure>
+          <reason>no wrapper JAR at gradle/wrapper/gradle-wrapper.jar</reason>
+        </wrapper>
       </gradle>
     </response>
       """.stripIndent()).toString()

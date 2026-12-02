@@ -684,6 +684,8 @@ final class TaskOptionSpec extends Specification {
     output.contains('--reject-pre-releases')
     output.contains('--no-reject-pre-releases')
     output.contains('--check-for-gradle-update')
+    output.contains('--check-for-gradle-wrapper-update')
+    output.contains('--no-check-for-gradle-wrapper-update')
     output.contains('--gradle-versions-api-base-url')
     output.contains('--revision')
     output.contains('--gradle-release-channel')

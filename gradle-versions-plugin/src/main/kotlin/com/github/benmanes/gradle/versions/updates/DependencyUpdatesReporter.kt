@@ -19,6 +19,7 @@ import com.github.benmanes.gradle.versions.updates.gradle.GradleReleaseChannel
 import com.github.benmanes.gradle.versions.updates.gradle.GradleUpdateChecker
 import com.github.benmanes.gradle.versions.updates.gradle.GradleUpdateResult
 import com.github.benmanes.gradle.versions.updates.gradle.GradleUpdateResults
+import com.github.benmanes.gradle.versions.updates.gradle.GradleWrapperUpdateChecker
 import org.gradle.api.logging.Logger
 import org.gradle.api.model.ObjectFactory
 import java.io.File
@@ -105,6 +106,12 @@ class DependencyUpdatesReporter(
    * [projectUrls], as an unresolved row always is.
    */
   internal var projectUrlByCurrent: Map<Coordinate, String>? = null
+
+  /**
+   * Checks the build's wrapper JAR, set after construction as [patchByCurrent] is. Null where the
+   * reporter was constructed without it, which reports the wrapper check as disabled.
+   */
+  internal var gradleWrapperUpdateChecker: GradleWrapperUpdateChecker? = null
 
   /** Creates the Problems API reporter, set by the task, as the `problems` formatter needs one. */
   internal var objects: ObjectFactory? = null
@@ -353,7 +360,9 @@ class DependencyUpdatesReporter(
           running = gradleUpdateChecker.getRunningGradleVersion(),
           release = gradleUpdateChecker.getNightlyGradleVersion(),
         ),
-    )
+    ).also { results ->
+      gradleWrapperUpdateChecker?.let { results.wrapper = it.result(gradleReleaseChannel) }
+    }
   }
 
   private fun buildCurrentGroup(): MutableSet<Dependency> =
@@ -579,6 +588,8 @@ fun reporterFor(
   gradleReleaseChannel: String,
   skipped: List<SkippedConfiguration> = emptyList(),
   rejectPreReleases: Boolean = false,
+  checkForGradleWrapperUpdate: Boolean = false,
+  gradleWrapperJar: File? = null,
 ): DependencyUpdatesReporter {
   // Dropped here rather than checked at every read: the setting governs whether the step is
   // printed, so a report that leaves it out is one whose rows never carried it.
@@ -608,6 +619,8 @@ fun reporterFor(
 
   // Check for Gradle updates.
   val gradleUpdateChecker = GradleUpdateChecker(checkForGradleUpdate, gradleVersionsApiBaseUrl)
+  val gradleWrapperUpdateChecker =
+    GradleWrapperUpdateChecker(checkForGradleWrapperUpdate, gradleWrapperJar, gradleVersionsApiBaseUrl)
 
   return DependencyUpdatesReporter(
     projectPath,
@@ -639,6 +652,7 @@ fun reporterFor(
     it.minorByCurrent = versions.minorByCurrent
     it.declaringProjectsByCoordinate = declaringProjects(split)
     it.projectUrlByCurrent = versions.projectUrlByCurrent
+    it.gradleWrapperUpdateChecker = gradleWrapperUpdateChecker
   }
 }
 

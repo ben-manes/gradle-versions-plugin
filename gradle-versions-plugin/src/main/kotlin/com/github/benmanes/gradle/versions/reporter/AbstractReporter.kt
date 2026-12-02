@@ -1,6 +1,8 @@
 package com.github.benmanes.gradle.versions.reporter
 
 import com.github.benmanes.gradle.versions.reporter.result.Dependency
+import com.github.benmanes.gradle.versions.updates.gradle.GradleWrapperRange
+import com.github.benmanes.gradle.versions.updates.gradle.GradleWrapperUpdateResult
 import java.io.OutputStream
 import java.io.PrintStream
 
@@ -35,6 +37,31 @@ internal fun leftOutEmbeddedKotlinLabel(count: Int): String? {
   val them = if (count == 1) "it" else "them"
   return "$count $entries set by Gradle's embedded Kotlin $verb left out. " +
     "Run with --check-embedded-kotlin to see $them."
+}
+
+/**
+ * Returns the wrapper's steps in breadcrumb format, such as `[[9.8.1, 9.8.2] -> [9.9.0, 9.9.3]]`, each
+ * the releases that ship one JAR, or null where the check did not run or failed. A JAR that matches
+ * no release is printed as `unknown`. Each version is passed through [format], which the HTML report
+ * links to the release notes with.
+ */
+internal fun wrapperBreadcrumb(
+  wrapper: GradleWrapperUpdateResult,
+  format: (String) -> String = { it },
+): String? {
+  if (!wrapper.enabled || wrapper.isFailure) {
+    return null
+  }
+
+  fun label(range: GradleWrapperRange): String =
+    if (range.first == range.last) format(range.first) else "[${format(range.first)}, ${format(range.last)}]"
+  val current = wrapper.current?.let { label(it) } ?: "unknown"
+  val later = wrapper.laterSteps()
+  return when {
+    later.isNotEmpty() -> "[$current -> ${later.joinToString(" -> ") { label(it) }}]"
+    wrapper.current == null -> "[$current]"
+    else -> "[$current: UP-TO-DATE]"
+  }
 }
 
 /** The number of names listed before a long list is elided in the human readable reports. */

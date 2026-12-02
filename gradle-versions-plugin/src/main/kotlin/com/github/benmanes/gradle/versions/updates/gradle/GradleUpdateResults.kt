@@ -10,4 +10,12 @@ class GradleUpdateResults(
   val current: GradleUpdateResult,
   val releaseCandidate: GradleUpdateResult,
   val nightly: GradleUpdateResult,
-)
+) {
+  /**
+   * The result of the check for a newer wrapper JAR, which is enabled apart from [enabled]. Set
+   * after construction rather than through a constructor parameter, which would replace the
+   * constructor that a custom formatter may call.
+   */
+  var wrapper: GradleWrapperUpdateResult = GradleWrapperUpdateResult()
+    internal set
+}

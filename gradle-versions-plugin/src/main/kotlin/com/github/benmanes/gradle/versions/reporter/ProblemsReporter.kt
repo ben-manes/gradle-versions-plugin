@@ -21,7 +21,7 @@ open class ProblemsReporter
   constructor(private val objects: ObjectFactory) {
     /**
      * Reports each outdated dependency, each unresolved dependency, each reason configurations were
-     * skipped for, and a Gradle update as a problem.
+     * skipped for, a Gradle update, and a newer Gradle wrapper JAR as a problem.
      */
     fun report(result: Result) {
       if (GradleVersion.current().baseVersion < GradleVersion.version("8.13")) {
@@ -60,6 +60,7 @@ private class ProblemFindings(private val problems: ProblemsApi) {
     reportUnresolved(result)
     reportSkipped(result)
     reportGradle(result)
+    reportGradleWrapper(result)
   }
 
   private fun reportOutdated(result: Result) {
@@ -168,6 +169,33 @@ private class ProblemFindings(private val problems: ProblemsApi) {
       "Gradle [${versions.joinToString(" -> ")}]",
       null,
       steps.map { (update, tier) -> "Upgrade Gradle to ${update.version}, $tier" },
+    )
+  }
+
+  /**
+   * Reports the releases that ship a newer wrapper JAR than the build's, labeled with the steps the
+   * text report prints. A failed check is left to the text report, as a failed Gradle check is.
+   */
+  private fun reportGradleWrapper(result: Result) {
+    val wrapper = result.gradle.wrapper
+    val steps = wrapperBreadcrumb(wrapper) ?: return
+    if (!wrapper.isUpdateAvailable) {
+      return
+    }
+    val tiers =
+      listOf(
+        wrapper.patch to "the latest patch release",
+        wrapper.minor to "the latest minor release",
+        wrapper.latest to "the latest release",
+        wrapper.releaseCandidate to "the latest release candidate",
+        wrapper.nightly to "the latest nightly",
+      ).filter { it.first != null }
+    problems.report(
+      "gradle-wrapper",
+      "Outdated Gradle wrapper",
+      "Gradle wrapper $steps",
+      null,
+      tiers.map { (range, tier) -> "Upgrade the Gradle wrapper to $range, $tier" },
     )
   }
 }
