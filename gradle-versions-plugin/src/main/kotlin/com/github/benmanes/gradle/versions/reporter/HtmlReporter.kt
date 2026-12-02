@@ -182,11 +182,28 @@ class HtmlReporter(
     printStream: OutputStream,
     result: Result,
   ) {
-    if (!result.gradle.enabled) {
+    val wrapper = result.gradle.wrapper
+    if (!result.gradle.enabled && !wrapper.enabled) {
       return
     }
     printStream.println("<h2>Gradle $gradleReleaseChannel updates</h2>")
     printStream.println("Gradle $gradleReleaseChannel updates:")
+    if (result.gradle.enabled) {
+      writeGradleBreadcrumb(printStream, result)
+    }
+    if (wrapper.isFailure) {
+      printStream.println("<p>[ERROR] [wrapper] " + escapeHtml(wrapper.reason) + "</p>")
+    }
+    wrapperBreadcrumb(wrapper) { getGradleVersionUrl(it) }?.let {
+      printStream.println("<p>Wrapper: $it</p>")
+    }
+    printStream.println(getGradleUrl())
+  }
+
+  private fun writeGradleBreadcrumb(
+    printStream: OutputStream,
+    result: Result,
+  ) {
     // Log Gradle update checking failures.
     if (result.gradle.current.isFailure) {
       printStream.println(
@@ -233,7 +250,6 @@ class HtmlReporter(
       printStream.print(": UP-TO-DATE")
     }
     printStream.println("]</p>")
-    printStream.println(getGradleUrl())
   }
 
   private fun getUpgradesRows(result: Result): List<String> {

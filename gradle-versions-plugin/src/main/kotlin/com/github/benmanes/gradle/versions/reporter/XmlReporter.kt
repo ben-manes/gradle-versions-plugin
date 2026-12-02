@@ -4,6 +4,7 @@ import com.github.benmanes.gradle.versions.reporter.result.Dependency
 import com.github.benmanes.gradle.versions.reporter.result.Result
 import com.github.benmanes.gradle.versions.reporter.result.VersionAvailable
 import com.github.benmanes.gradle.versions.updates.gradle.GradleUpdateResult
+import com.github.benmanes.gradle.versions.updates.gradle.GradleWrapperUpdateResult
 import org.gradle.api.Project
 import org.w3c.dom.Document
 import org.w3c.dom.Element
@@ -195,6 +196,38 @@ class XmlReporter(
     writeGradleUpdate(document, gradle, "current", result.gradle.current)
     writeGradleUpdate(document, gradle, "releaseCandidate", result.gradle.releaseCandidate)
     writeGradleUpdate(document, gradle, "nightly", result.gradle.nightly)
+    writeGradleWrapperUpdate(document, gradle, result.gradle.wrapper)
+  }
+
+  private fun writeGradleWrapperUpdate(
+    document: Document,
+    element: Element,
+    update: GradleWrapperUpdateResult,
+  ) {
+    val wrapper = document.createElement("wrapper")
+    element.appendChild(wrapper)
+
+    appendTextChild(document, wrapper, "enabled", update.enabled)
+    appendTextChild(document, wrapper, "checksum", update.checksum)
+    // A step that is absent is left out, as an optional element of a dependency is.
+    for ((name, range) in listOf(
+      "current" to update.current,
+      "patch" to update.patch,
+      "minor" to update.minor,
+      "latest" to update.latest,
+      "releaseCandidate" to update.releaseCandidate,
+      "nightly" to update.nightly,
+    )) {
+      if (range != null) {
+        val step = document.createElement(name)
+        wrapper.appendChild(step)
+        appendTextChild(document, step, "first", range.first)
+        appendTextChild(document, step, "last", range.last)
+      }
+    }
+    appendTextChild(document, wrapper, "isUpdateAvailable", update.isUpdateAvailable)
+    appendTextChild(document, wrapper, "isFailure", update.isFailure)
+    appendTextChild(document, wrapper, "reason", update.reason)
   }
 
   private fun writeGradleUpdate(

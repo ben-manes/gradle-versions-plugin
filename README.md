@@ -36,6 +36,7 @@ Plugin](https://www.mojohaus.org/versions-maven-plugin).
     - [Report output](#report-output)
       - [Optional parameters](#optional-parameters)
         - [`checkForGradleUpdate`](#checkforgradleupdate)
+        - [`checkForGradleWrapperUpdate`](#checkforgradlewrapperupdate)
         - [`outputDir`](#outputdir)
         - [`reportfileName`](#reportfilename)
       - [Report format](#report-format)
@@ -262,6 +263,10 @@ with respect to the Gradle instance running the build, whether an update check
 failed, and a reason field explaining failures or missing information. The
 update check may be disabled using the `checkForGradleUpdate` flag.
 
+The build's wrapper JAR is checked as well, and the releases that ship a newer
+one are printed under the Gradle updates (see
+[`checkForGradleWrapperUpdate`](#checkforgradlewrapperupdate)).
+
 ### Cache invalidation
 
 To find the latest version of a dependency, the task queries each repository
@@ -337,6 +342,7 @@ command line option, since no command line can express the logic.
 | [`revision`](#revisions) | `release`, `milestone`, `integration` | `milestone` | `--revision` |
 | [`gradleReleaseChannel`](#gradle-release-channel) | `current`, `release-candidate`, `nightly` | `release-candidate`, or `current` under `rejectPreReleases` | `--gradle-release-channel` |
 | [`checkForGradleUpdate`](#checkforgradleupdate) | `true`, `false` | `true` | `--[no-]check-for-gradle-update` |
+| [`checkForGradleWrapperUpdate`](#checkforgradlewrapperupdate) | `true`, `false` | `true` | `--[no-]check-for-gradle-wrapper-update` |
 | [`checkConstraints`](#constraints) | `true`, `false` | `false` | `--[no-]check-constraints` |
 | [`checkBuildEnvironmentConstraints`](#constraints) | `true`, `false` | `false` | `--[no-]check-build-environment-constraints` |
 | [`checkEmbeddedKotlin`](#embedded-kotlin) | `true`, `false` | `false` | `--[no-]check-embedded-kotlin` |
@@ -1347,7 +1353,8 @@ pre-release step printed, which it is by default, the default here is
 `current` alone. Stating the property, passing the option, or setting the system
 property is read ahead of that, so a build that leaves out every dependency's
 pre-release step and still wants the Gradle release candidate can say so. The
-value can be changed as shown below:
+same channel decides the pre-release steps of the [wrapper
+line](#checkforgradlewrapperupdate). The value can be changed as shown below:
 
 <details open>
 <summary>Kotlin</summary>
@@ -1435,6 +1442,49 @@ requests, which suits a build that runs offline or in a restricted environment:
 ./gradlew dependencyUpdates --no-check-for-gradle-update
 ```
 
+###### `checkForGradleWrapperUpdate`
+
+Whether the report includes the Gradle releases that ship a newer wrapper JAR
+than the build's own, `gradle/wrapper/gradle-wrapper.jar` under the root
+project. The JAR does not change with every release, and running the `wrapper`
+task writes the JAR of the Gradle running the task, not of the version it is
+given, so editing `gradle-wrapper.properties` or running the task once leaves
+the JAR behind.
+
+The JAR is identified by its SHA-256 checksum, matched against the checksums
+that the [Gradle versions API](#gradle-versions-api-base-url) lists for each
+release in `versions/all`, which is one request of about 400 KB. The checksum
+only tells which releases ship the JAR; it is not a validation of the JAR, which
+[`gradle/actions/wrapper-validation`](https://github.com/gradle/actions) does.
+
+Since one JAR ships with several releases, each step of the line is the range of
+releases that ship one JAR, in Gradle's range notation, or a single version
+where one release ships it alone. The steps follow those of a dependency: the
+newest JAR of the current minor and major lines, then the newest release, then
+the release candidate and nightly where the [release
+channel](#gradle-release-channel) includes them. A JAR that matches no release
+is printed as `unknown`:
+
+```text
+Gradle current updates:
+ - Gradle: [9.8.2 -> 9.9.3]
+ - Wrapper: [[9.8.1, 9.8.2] -> [9.9.0, 9.9.3]]
+```
+
+The wrapper is compared with the published releases rather than with the
+running Gradle, so a wrapper newer than the Gradle it runs is not reported. The
+check is on by default, independently of `checkForGradleUpdate`, and is skipped
+without a request where the build has no wrapper JAR:
+
+```bash
+./gradlew dependencyUpdates --no-check-for-gradle-wrapper-update
+```
+
+The JSON and XML reports write it as `wrapper` under `gradle`: the JAR's
+`checksum`, the `current` range, a `first` and `last` release for each of
+`patch`, `minor`, `latest`, `releaseCandidate` and `nightly` that is newer, and
+`isUpdateAvailable`, `isFailure` and `reason` as for a release channel.
+
 ###### `outputDir`
 
 The directory the report file is written into. A relative path is resolved
@@ -1478,7 +1528,8 @@ projects that declare the dependency are always listed there, not only where
 their versions differ.
 
 A Gradle update is reported as a problem too, with an upgrade to each newer
-version on the `gradleReleaseChannel` as a solution. So is each unresolved
+version on the `gradleReleaseChannel` as a solution, and so is a newer wrapper
+JAR, with an upgrade to each later step of its line. So is each unresolved
 dependency, and so are the configurations that could not be inspected, as one
 problem for each reason. Every problem is a warning, and a build run with
 `--warning-mode fail` still succeeds. Nothing is reported for the report's other
@@ -2361,8 +2412,10 @@ each included build. The [Kotlin Gradle Plugin](#kotlin-gradle-plugin) and
 `filterDeclaredConfigurations` for this reason: a set declared once on the task
 that writes the report is applied to the entries merged from every included
 build. The Gradle update check is
-read from the report being asked for, so `checkForGradleUpdate` and
-`gradleReleaseChannel` set in a merged build do not reach it.
+read from the report being asked for, so `checkForGradleUpdate`,
+`checkForGradleWrapperUpdate` and `gradleReleaseChannel` set in a merged build
+do not reach it, and the wrapper JAR checked is the one of the build the report
+is asked for from.
 
 A report that applies its rules to another build's entries stores those rules in
 the configuration cache. A Kotlin rule that calls a function declared in the
@@ -2729,6 +2782,19 @@ build is on and work upward. Each section migrates to the version covered by
 the section above it, and the topmost migrates to the current release.
 *Important*s are must-dos, *Tip*s are actions you should or may want to take,
 and *Note*s are things worth knowing that need no action.
+
+### v0.67.0
+
+In v0.68.0, the report checks the build's Gradle wrapper JAR:
+
+> [!NOTE]
+> - Where the build has `gradle/wrapper/gradle-wrapper.jar`, the report fetches
+>   `versions/all` from the Gradle versions API and prints a `Wrapper` line
+>   under the Gradle updates. Set `checkForGradleWrapperUpdate = false` to leave
+>   it out, as for a build that runs offline (see
+>   [`checkForGradleWrapperUpdate`](#checkforgradlewrapperupdate)).
+> - The JSON and XML reports have a `wrapper` entry under `gradle`, and a
+>   problem is reported for a newer wrapper JAR.
 
 ### v0.65.0
 

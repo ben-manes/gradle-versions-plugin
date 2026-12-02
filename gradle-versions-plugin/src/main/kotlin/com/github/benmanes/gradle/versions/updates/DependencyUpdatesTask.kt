@@ -6,6 +6,7 @@ import com.github.benmanes.gradle.versions.reporter.result.SkippedConfiguration
 import com.github.benmanes.gradle.versions.updates.gradle.GradleReleaseChannel
 import com.github.benmanes.gradle.versions.updates.gradle.GradleReleaseChannel.CURRENT
 import com.github.benmanes.gradle.versions.updates.gradle.GradleReleaseChannel.RELEASE_CANDIDATE
+import com.github.benmanes.gradle.versions.updates.gradle.GradleWrapperUpdateChecker
 import com.github.benmanes.gradle.versions.updates.resolutionstrategy.ComponentFilter
 import com.github.benmanes.gradle.versions.updates.resolutionstrategy.ComponentSelectionWithCurrent
 import com.github.benmanes.gradle.versions.updates.resolutionstrategy.ResolutionStrategyWithCurrent
@@ -249,6 +250,36 @@ open class DependencyUpdatesTask : DefaultTask() { // tasks can't be final
   internal fun setCheckForGradleUpdateFromCommandLine(checkForGradleUpdate: Boolean) {
     checkForGradleUpdateFromCommandLine = checkForGradleUpdate
   }
+
+  private var checkForGradleWrapperUpdateFromCommandLine: Boolean? = null
+
+  /**
+   * Whether the report includes the Gradle releases that ship a newer wrapper JAR than the build's
+   * own, `gradle/wrapper/gradle-wrapper.jar` under the root project. The JAR is identified by its
+   * checksum among the releases the Gradle versions API lists, and the pre-release steps follow
+   * [gradleReleaseChannel]. On by default, independently of [checkForGradleUpdate], and skipped
+   * where the build has no wrapper JAR.
+   */
+  @Input
+  var checkForGradleWrapperUpdate: Boolean = true
+    get() = settingOf(checkForGradleWrapperUpdateFromCommandLine, field)
+
+  /** Reports the releases that ship a newer wrapper JAR for this invocation alone. */
+  @Option(
+    option = "check-for-gradle-wrapper-update",
+    description = "Reports the Gradle releases that ship a newer wrapper JAR than the build's.",
+  )
+  internal fun setCheckForGradleWrapperUpdateFromCommandLine(checkForGradleWrapperUpdate: Boolean) {
+    checkForGradleWrapperUpdateFromCommandLine = checkForGradleWrapperUpdate
+  }
+
+  /**
+   * The build's wrapper JAR, where the `wrapper` task writes it. Captured at configuration time, as
+   * the root directory is not read from the project at execution. A private field, as a build's
+   * subclass of this task may already declare a member of this name.
+   */
+  private val gradleWrapperJar: File =
+    File(project.rootDir, GradleWrapperUpdateChecker.DEFAULT_JAR_PATH)
 
   private var gradleVersionsApiBaseUrlFromCommandLine: String? = null
 
@@ -644,6 +675,8 @@ open class DependencyUpdatesTask : DefaultTask() { // tasks can't be final
       gradleReleaseChannel,
       skipped,
       rejectPreReleases,
+      checkForGradleWrapperUpdate,
+      gradleWrapperJar,
     ).also {
       it.leftOutEmbeddedKotlin = leftOutEmbeddedKotlin
       it.objects = objects
