@@ -551,8 +551,13 @@ class Resolver internal constructor(
     val latest = project.dependencies.create(query) as ModuleDependency
     latest.isTransitive = false
 
-    // Copy selection qualifiers if the artifact was not explicitly set
-    if (dependency.artifacts.isEmpty()) {
+    // https://github.com/ben-manes/gradle-versions-plugin/issues/573
+    // Target the configuration the dependency names, as the module may not declare the `default`
+    // one, such as an Ivy module. Gradle rejects attributes on such a dependency, so it has none.
+    if (dependency.targetConfiguration != null) {
+      latest.targetConfiguration = dependency.targetConfiguration
+    } else if (dependency.artifacts.isEmpty()) {
+      // Copy selection qualifiers if the artifact was not explicitly set
       addAttributes(latest, dependency)
     }
     return latest
